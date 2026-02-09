@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15-alpine
+    container_name: quickshare_db
+    restart: always
+    environment:
+      POSTGRES_USER: fileshare_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-changeme123}
+      POSTGRES_DB: fileshare_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fileshare_user -d fileshare_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - quickshare-network
+
+  # Spring Boot Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: quickshare_backend
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: fileshare_db
+      DB_USER: fileshare_user
+      DB_PASSWORD: ${DB_PASSWORD:-changeme123}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - quickshare-network
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: quickshare_frontend
+    restart: always
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+    networks:
+      - quickshare-network
+
+volumes:
+  postgres_data:
+
+networks:
+  quickshare-network:
+    driver: bridge
